@@ -3,6 +3,7 @@
     [ModuleInitializer]
     public static void Initialize()
     {
+        VerifierSettings.AddExtraSettings(_ => _.OmitTrailingIndentSpace = true);
         VerifierSettings.InitializePlugins();
         VerifierSettings.AddScrubber(_ => _.RemoveLineSuffix("boundary="));
         VerifierSettings.IgnoreMembers<ExecutionResult>(

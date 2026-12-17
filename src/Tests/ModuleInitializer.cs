@@ -3,6 +3,7 @@
     [ModuleInitializer]
     public static void Initialize()
     {
+        VerifierSettings.AddExtraSettings(_ => _.OmitTrailingIndentSpace = true);
         VerifierSettings.InitializePlugins();
         VerifierSettings.IgnoreMembers<ExecutionResult>(
             _ => _.Perf,
