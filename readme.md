@@ -202,6 +202,85 @@ function PostMutationWithTextResult() {
 <!-- endSnippet -->
 
 
+## Client - Apollo
+
+Apollo clients send files as variables, using the [GraphQL multipart request specification](https://github.com/jaydenseric/graphql-multipart-request-spec). `HttpReaderWriter.ReadPost` detects those requests, so the middleware above handles them with no changes.
+
+
+### Usage in Graphs
+
+Use `UploadGraphType` as the argument type, and read the argument as an `AttachmentStream`:
+
+<!-- snippet: UploadInGraphs -->
+<a id='snippet-UploadInGraphs'></a>
+```cs
+Field<ResultGraph>("upload")
+    .Argument<NonNullGraphType<UploadGraphType>>("file")
+    .ResolveAsync(async context =>
+    {
+        var file = context.GetArgument<AttachmentStream>("file");
+        using var reader = new StreamReader(file, leaveOpen: true);
+        var content = await reader.ReadToEndAsync(context.CancellationToken);
+        return new Result
+        {
+            Argument = $"{file.Name}: {content}"
+        };
+    });
+```
+<sup><a href='/src/Shared/Graphs/Mutation.cs#L10-L25' title='Snippet source file'>snippet source</a> | <a href='#snippet-UploadInGraphs' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`UploadGraphType` needs to be registered in the service provider used by the schema:
+
+```cs
+services.AddSingleton<UploadGraphType>();
+```
+
+Notes:
+
+ * The files are also available via `context.IncomingAttachments()`. The key is the name of the multipart field, since several files can have the same file name. The file name is `AttachmentStream.Name`.
+ * When the same file is used for several variables, it is sent once, and those variables share an `AttachmentStream`. To read it more than once, leave it open and set `Position` to 0 before each read.
+ * Apollo clients expect a JSON response, so avoid outgoing attachments in fields used by those clients.
+ * Batched requests are not supported.
+
+
+### Apollo Client
+
+Use [apollo-upload-client](https://github.com/jaydenseric/apollo-upload-client):
+
+```js
+import { ApolloClient, InMemoryCache } from "@apollo/client";
+import UploadHttpLink from "apollo-upload-client/UploadHttpLink.mjs";
+
+const client = new ApolloClient({
+  cache: new InMemoryCache(),
+  link: new UploadHttpLink({ uri: "/graphql" }),
+});
+```
+
+Then pass a [File](https://developer.mozilla.org/en-US/docs/Web/API/File) as a variable:
+
+```js
+import { gql } from "@apollo/client";
+
+client.mutate({
+  mutation: gql`
+    mutation ($file: Upload!) {
+      upload(file: $file) {
+        argument
+      }
+    }
+  `,
+  variables: { file },
+});
+```
+
+
+### Apollo Angular
+
+Follow the [Apollo Angular file upload documentation](https://the-guild.dev/graphql/apollo-angular/docs/data/network#file-upload). It requires the `extractFiles` option on `HttpLink`, and `useMultipart: true` in the `context` of each mutation that sends a file.
+
+
 ## Client - .NET
 
 Creating and posting a multipart form can be done using a combination of [MultipartFormDataContent](https://msdn.microsoft.com/en-us/library/system.net.http.multipartformdatacontent.aspx) and [HttpClient.PostAsync](https://msdn.microsoft.com/en-us/library/system.net.http.httpclient.postasync.aspx). To simplify this action the `ClientQueryExecutor` class can be used:

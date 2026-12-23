@@ -107,6 +107,59 @@ public class GraphQlControllerTests
         await Verify(response.ProcessResponse());
     }
 
+    [Test]
+    public async Task Post_multipart_request()
+    {
+        // Files with the same name, since that is possible when they are selected from different directories
+        using var content = new MultipartFormDataContent
+        {
+            {
+                new StringContent(
+                    """
+                    {
+                      "operationName": "Upload",
+                      "variables": {"first": null, "second": null},
+                      "query": "mutation Upload($first: Upload!, $second: Upload!) { first: upload(file: $first) { argument } second: upload(file: $second) { argument } }"
+                    }
+                    """),
+                "operations"
+            },
+            {
+                new StringContent("""{"1": ["variables.first"], "2": ["variables.second"]}"""), "map"
+            },
+            {
+                new StringContent("content1"), "1", "image.jpg"
+            },
+            {
+                new StringContent("content2"), "2", "image.jpg"
+            }
+        };
+        using var response = await client.PostAsync("graphql", content);
+        await Verify(response.ProcessResponse());
+    }
+
+    [Test]
+    public async Task Post_upload_as_string()
+    {
+        using var content = new StringContent(
+            """
+            {
+              "variables": {"file": "notAFile"},
+              "query": "mutation ($file: Upload!) { upload(file: $file) { argument } }"
+            }
+            """);
+        using var response = await client.PostAsync("graphql", content);
+        await Verify(response.ProcessResponse());
+    }
+
+    [Test]
+    public async Task Post_upload_as_literal()
+    {
+        using var content = new StringContent("""{"query": "mutation { upload(file: 5) { argument } }"}""");
+        using var response = await client.PostAsync("graphql", content);
+        await Verify(response.ProcessResponse());
+    }
+
     static TestServer GetTestServer()
     {
         var hostBuilder = new WebHostBuilder();

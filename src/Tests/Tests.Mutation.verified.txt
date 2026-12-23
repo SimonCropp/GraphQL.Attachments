@@ -360,6 +360,60 @@
             ],
             Resolver: {},
             IsPrivate: false
+          },
+          {
+            Name: upload,
+            Type: ResultGraph,
+            ResolvedType: {
+              IsTypeOf: {
+                Type: Func<object, bool>,
+                Target: ObjectGraphType<Result>.<>c,
+                Method: Boolean .ctor(System.Object)
+              },
+              SkipTypeCheck: false,
+              Interfaces: [],
+              ResolvedInterfaces: [],
+              Fields: [
+                {
+                  Name: argument,
+                  Type: NonNullGraphType<StringGraphType>,
+                  ResolvedType: {
+                    Type: StringGraphType,
+                    ResolvedType: {
+                      Name: String,
+                      IsPrivate: false
+                    },
+                    IsPrivate: false
+                  },
+                  Resolver: {
+                    RequiresResolveFieldContextAccessor: false
+                  },
+                  IsPrivate: false,
+                  Metadata: {
+                    ORIGINAL_EXPRESSION_PROPERTY_NAME: Argument
+                  }
+                }
+              ],
+              Name: ResultGraph,
+              IsPrivate: false
+            },
+            Arguments: [
+              {
+                Name: file,
+                ResolvedType: {
+                  Type: UploadGraphType,
+                  ResolvedType: {
+                    Name: Upload,
+                    Description: A file sent using a GraphQL multipart request.,
+                    IsPrivate: false
+                  },
+                  IsPrivate: false
+                },
+                Type: NonNullGraphType<UploadGraphType>
+              }
+            ],
+            Resolver: {},
+            IsPrivate: false
           }
         ],
         Name: Mutation,
