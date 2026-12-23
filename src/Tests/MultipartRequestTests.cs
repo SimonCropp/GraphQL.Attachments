@@ -92,6 +92,8 @@ public class MultipartRequestTests
     [Arguments("""{"0": ["query"]}""", "start with 'variables.', but found 'query'")]
     [Arguments("""{"1": ["variables.key"]}""", "Expected to find a file named '1'")]
     [Arguments("null", "Expected 'map' to not be null")]
+    [Arguments("""{"0": null}""", "Expected the paths for '0', in 'map', to not be null")]
+    [Arguments("""{"0": [null]}""", "Expected the paths for '0', in 'map', to not contain null")]
     public async Task InvalidMap(string map, string expected)
     {
         var exception = await Assert

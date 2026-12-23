@@ -1,6 +1,6 @@
 static class Guard
 {
-    public static void AgainstNullWhiteSpace(string value, [CallerArgumentExpression("value")]  string argumentName = "")
+    public static void AgainstNullWhiteSpace(string value, [CallerArgumentExpression("value")] string argumentName = "")
     {
         if (string.IsNullOrWhiteSpace(value))
         {
@@ -38,6 +38,10 @@ static class Guard
         try
         {
             value = await func(cancel);
+        }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception exception)
         {

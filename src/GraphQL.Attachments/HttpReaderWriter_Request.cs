@@ -38,7 +38,12 @@ public partial class HttpReaderWriter
         Stream stream,
         Cancel cancel)
     {
-        var postBody = (await serializer.ReadAsync<PostBody>(stream, cancellationToken: cancel))!;
+        var postBody = await serializer.ReadAsync<PostBody>(stream, cancellationToken: cancel);
+        if (postBody == null)
+        {
+            throw new("Expected the request body to not be null.");
+        }
+
         return (postBody.query, postBody.variables, postBody.operationName);
     }
 
@@ -54,8 +59,41 @@ public partial class HttpReaderWriter
 
         var (query, inputs, operation) = ReadParams(form.TryGetValue);
 
-        var streams = form.Files.ToDictionary(_ => _.FileName, BuildStream);
-        return (query, inputs, new IncomingAttachments(streams), operation);
+        return (query, inputs, new IncomingAttachments(BuildStreams(form.Files)), operation);
+    }
+
+    static Dictionary<string, AttachmentStream> BuildStreams(IFormFileCollection files)
+    {
+        var streams = new Dictionary<string, AttachmentStream>(files.Count);
+        var names = files.Select(_ => _.FileName).ToHashSet();
+        foreach (var file in files)
+        {
+            var name = file.FileName;
+            // File names are not unique, since the user can pick files from different directories.
+            if (streams.ContainsKey(name))
+            {
+                name = UniqueName(name, names);
+            }
+
+            streams.Add(name, BuildStream(file));
+        }
+
+        return streams;
+    }
+
+    static string UniqueName(string name, HashSet<string> names)
+    {
+        var extension = Path.GetExtension(name);
+        var prefix = name[..^extension.Length];
+        var index = 2;
+        string unique;
+        do
+        {
+            unique = $"{prefix} ({index}){extension}";
+            index++;
+        } while (!names.Add(unique));
+
+        return unique;
     }
 
     static AttachmentStream BuildStream(IFormFile file) =>

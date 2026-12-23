@@ -1,0 +1,35 @@
+﻿{
+  Status: OK 200,
+  ResultStream:
+{
+  "data": {
+    "withAttachment": {
+      "argument": "argumentValue"
+    }
+  }
+},
+  ContentHeaders: {
+    Content-Length: 534,
+    Content-Type: multipart/form-data; 
+  },
+  Headers: {
+    Cache-Control: no-store, max-age=0,
+    X-Content-Type-Options: nosniff
+  },
+  Attachments: {
+    image (2).jpg: {
+      Name: image (2).jpg,
+      Metadata: {
+        Content-Disposition: form-data; name="image (2).jpg"; filename=image%20%282%29.jpg; filename*=utf-8''image%20%282%29.jpg
+      },
+      Value: foo2
+    },
+    image.jpg: {
+      Name: image.jpg,
+      Metadata: {
+        Content-Disposition: form-data; name=image.jpg; filename=image.jpg; filename*=utf-8''image.jpg
+      },
+      Value: foo1
+    }
+  }
+}

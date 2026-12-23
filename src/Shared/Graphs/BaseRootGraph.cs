@@ -25,14 +25,14 @@ public abstract class BaseRootGraph :
                 var incomingAttachments = context.IncomingAttachments();
                 var outgoingAttachments = context.OutgoingAttachments();
 
-                foreach (var incoming in incomingAttachments.Values)
+                foreach (var (name, incoming) in incomingAttachments)
                 {
                     // For sample purpose echo the incoming request
                     // stream to the outgoing response stream
                     var memoryStream = new MemoryStream();
                     incoming.CopyTo(memoryStream);
                     memoryStream.Position = 0;
-                    outgoingAttachments.AddStream(incoming.Name, memoryStream);
+                    outgoingAttachments.AddStream(name, memoryStream);
                 }
 
                 return new Result

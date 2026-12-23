@@ -9,7 +9,7 @@ public partial class HttpReaderWriter
     (string query, Inputs? inputs, IIncomingAttachments attachments, string? operation) ReadMultipartRequest(IFormCollection form)
     {
         var body = ReadJson<PostBody>(form.TryGetValue, "operations");
-        var map = ReadJson<Dictionary<string, List<string>>>(form.TryGetValue, "map");
+        var map = ReadJson<Dictionary<string, List<string?>?>>(form.TryGetValue, "map");
 
         // Keyed by field name. File names are not unique, since the user can pick two files with the same name.
         var streams = form.Files.ToDictionary(_ => _.Name, BuildStream);
@@ -22,8 +22,18 @@ public partial class HttpReaderWriter
                 throw new($"Expected to find a file named '{field}', since it exists in 'map'.");
             }
 
+            if (paths == null)
+            {
+                throw new($"Expected the paths for '{field}', in 'map', to not be null.");
+            }
+
             foreach (var path in paths)
             {
+                if (path == null)
+                {
+                    throw new($"Expected the paths for '{field}', in 'map', to not contain null.");
+                }
+
                 SetVariable(variables, path, stream);
             }
         }
