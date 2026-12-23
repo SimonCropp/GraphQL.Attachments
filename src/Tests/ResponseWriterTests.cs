@@ -34,8 +34,20 @@ public class ResponseWriterTests
         attachments.AddString("first", () => throw new("theFailure"));
         attachments.AddStream("second", stream);
 
-        var exception = await Assert.That(() => Write(attachments)).ThrowsExactly<Exception>();
-        await Assert.That(exception!.InnerException!.Message).IsEqualTo("theFailure");
+        await ThrowsTask(() => Write(attachments))
+            .IgnoreStackTrace()
+            .Snapshot(
+                """
+                {
+                  Type: Exception,
+                  Message: Provided delegate threw an exception. Attachment: first.,
+                  InnerException: {
+                    $type: Exception,
+                    Type: Exception,
+                    Message: theFailure
+                  }
+                }
+                """);
         await Assert.That(stream.Disposed).IsTrue();
     }
 
@@ -57,8 +69,20 @@ public class ResponseWriterTests
         attachments.AddString("first", "value", () => throw new("theFailure"));
         attachments.AddString("second", "value", () => cleaned = true);
 
-        var exception = await Assert.That(() => Write(attachments)).ThrowsExactly<Exception>();
-        await Assert.That(exception!.Message).IsEqualTo("Cleanup threw an exception. Attachment: first.");
+        await ThrowsTask(() => Write(attachments))
+            .IgnoreStackTrace()
+            .Snapshot(
+                """
+                {
+                  Type: Exception,
+                  Message: Cleanup threw an exception. Attachment: first.,
+                  InnerException: {
+                    $type: Exception,
+                    Type: Exception,
+                    Message: theFailure
+                  }
+                }
+                """);
         await Assert.That(cleaned).IsTrue();
     }
 
@@ -69,8 +93,8 @@ public class ResponseWriterTests
         attachments.AddString("first", "value", () => throw new("theFailure"));
         attachments.AddString("second", "value", () => throw new("theFailure"));
 
-        var exception = await Assert.That(() => Write(attachments)).ThrowsExactly<AggregateException>();
-        await Assert.That(exception!.InnerExceptions.Count).IsEqualTo(2);
+        await ThrowsTask(() => Write(attachments))
+            .IgnoreStackTrace();
     }
 
     [Test]

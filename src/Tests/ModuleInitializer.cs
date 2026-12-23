@@ -3,6 +3,7 @@
     [ModuleInitializer]
     public static void Initialize()
     {
+        VerifierSettings.Inline(maxLines: 10, applyMaxLinesToExisting: true);
         VerifierSettings.AddExtraSettings(_ => _.OmitTrailingIndentSpace = true);
         VerifierSettings.InitializePlugins();
         VerifierSettings.IgnoreMembers<ExecutionResult>(

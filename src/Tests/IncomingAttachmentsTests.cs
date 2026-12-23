@@ -11,27 +11,43 @@ public class IncomingAttachmentsTests
     }
 
     [Test]
-    public async Task GetValue_Empty_Throws()
+    public Task GetValue_Empty_Throws()
     {
         var attachments = new IncomingAttachments();
 
-        var exception = await Assert.That(() => attachments.GetValue()).ThrowsExactly<Exception>();
-        await Assert.That(exception!.Message).Contains("none were found");
+        return Throws(() => attachments.GetValue())
+            .IgnoreStackTrace()
+            .Snapshot(
+                """
+                {
+                  Type: Exception,
+                  Message: Reading an attachment with no name requires a single attachment to exist, but none were found.
+                }
+                """);
     }
 
     [Test]
-    public async Task GetValue_Multiple_Throws()
+    public Task GetValue_Multiple_Throws()
     {
         var attachments = new IncomingAttachments
         {
-            {"first", new("first", new MemoryStream(), 0, new HeaderDictionary())},
-            {"second", new("second", new MemoryStream(), 0, new HeaderDictionary())}
+            {
+                "first", new("first", new MemoryStream(), 0, new HeaderDictionary())
+            },
+            {
+                "second", new("second", new MemoryStream(), 0, new HeaderDictionary())
+            }
         };
 
-        var exception = await Assert.That(() => attachments.GetValue()).ThrowsExactly<Exception>();
-        await Assert.That(exception!.Message).Contains("Found 2 attachments");
-        await Assert.That(exception!.Message).Contains("first");
-        await Assert.That(exception!.Message).Contains("second");
+        return Throws(() => attachments.GetValue())
+            .IgnoreStackTrace()
+            .Snapshot(
+                """
+                {
+                  Type: Exception,
+                  Message: Reading an attachment with no name is only supported when there is a single attachment. Found 2 attachments: first, second.
+                }
+                """);
     }
 
     [Test]
@@ -55,16 +71,27 @@ public class IncomingAttachmentsTests
     }
 
     [Test]
-    public async Task TryGetValue_Multiple_Throws()
+    public Task TryGetValue_Multiple_Throws()
     {
         var attachments = new IncomingAttachments
         {
-            {"first", new("first", new MemoryStream(), 0, new HeaderDictionary())},
-            {"second", new("second", new MemoryStream(), 0, new HeaderDictionary())}
+            {
+                "first", new("first", new MemoryStream(), 0, new HeaderDictionary())
+            },
+            {
+                "second", new("second", new MemoryStream(), 0, new HeaderDictionary())
+            }
         };
 
-        var exception = await Assert.That(() => attachments.TryGetValue(out _)).ThrowsExactly<Exception>();
-        await Assert.That(exception!.Message).Contains("Found 2 attachments");
+        return Throws(() => attachments.TryGetValue(out _))
+            .IgnoreStackTrace()
+            .Snapshot(
+                """
+                {
+                  Type: Exception,
+                  Message: Reading an attachment with no name is only supported when there is a single attachment. Found 2 attachments: first, second.
+                }
+                """);
     }
 
     [Test]
@@ -78,27 +105,42 @@ public class IncomingAttachmentsTests
     }
 
     [Test]
-    public async Task GetValueByName_Empty_Throws()
+    public Task GetValueByName_Empty_Throws()
     {
         var attachments = new IncomingAttachments();
 
-        var exception = await Assert.That(() => attachments.GetValue("missing")).ThrowsExactly<Exception>();
-        await Assert.That(exception!.Message).Contains("'missing'");
-        await Assert.That(exception!.Message).Contains("No attachments are available");
+        return Throws(() => attachments.GetValue("missing"))
+            .IgnoreStackTrace()
+            .Snapshot(
+                """
+                {
+                  Type: Exception,
+                  Message: Attachment 'missing' not found. No attachments are available.
+                }
+                """);
     }
 
     [Test]
-    public async Task GetValueByName_NotFound_ListsAvailable()
+    public Task GetValueByName_NotFound_ListsAvailable()
     {
         var attachments = new IncomingAttachments
         {
-            {"first", new("first", new MemoryStream(), 0, new HeaderDictionary())},
-            {"second", new("second", new MemoryStream(), 0, new HeaderDictionary())}
+            {
+                "first", new("first", new MemoryStream(), 0, new HeaderDictionary())
+            },
+            {
+                "second", new("second", new MemoryStream(), 0, new HeaderDictionary())
+            }
         };
 
-        var exception = await Assert.That(() => attachments.GetValue("missing")).ThrowsExactly<Exception>();
-        await Assert.That(exception!.Message).Contains("'missing'");
-        await Assert.That(exception!.Message).Contains("first");
-        await Assert.That(exception!.Message).Contains("second");
+        return Throws(() => attachments.GetValue("missing"))
+            .IgnoreStackTrace()
+            .Snapshot(
+                """
+                {
+                  Type: Exception,
+                  Message: Attachment 'missing' not found. Available attachments: first, second.
+                }
+                """);
     }
 }

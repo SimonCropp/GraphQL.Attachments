@@ -1,0 +1,4 @@
+﻿{
+  Type: Exception,
+  Message: Expected paths in 'map' to start with 'variables.', but found 'variables'.
+}

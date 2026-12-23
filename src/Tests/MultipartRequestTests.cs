@@ -83,33 +83,33 @@ public class MultipartRequestTests
     }
 
     [Test]
-    [Arguments("""{"0": ["variables.files.1"]}""", "Could not find the path 'variables.files.1'")]
-    [Arguments("""{"0": ["variables.files.-1"]}""", "Could not find the path 'variables.files.-1'")]
-    [Arguments("""{"0": ["variables.files.name"]}""", "Could not find the path 'variables.files.name'")]
-    [Arguments("""{"0": ["variables.missing.file"]}""", "Could not find the path 'variables.missing.file'")]
-    [Arguments("""{"0": ["variables.key.file"]}""", "Could not find the path 'variables.key.file'")]
-    [Arguments("""{"0": ["variables"]}""", "start with 'variables.', but found 'variables'")]
-    [Arguments("""{"0": ["query"]}""", "start with 'variables.', but found 'query'")]
-    [Arguments("""{"1": ["variables.key"]}""", "Expected to find a file named '1'")]
-    [Arguments("null", "Expected 'map' to not be null")]
-    [Arguments("""{"0": null}""", "Expected the paths for '0', in 'map', to not be null")]
-    [Arguments("""{"0": [null]}""", "Expected the paths for '0', in 'map', to not contain null")]
-    public async Task InvalidMap(string map, string expected)
-    {
-        var exception = await Assert
-            .That(() => Read("""{"query": "theQuery", "variables": {"key": "value", "files": [null]}}""", map, "a.txt"))
-            .ThrowsExactly<Exception>();
-        await Assert.That(exception!.Message).Contains(expected);
-    }
+    [Arguments("IndexOutOfRange", """{"0": ["variables.files.1"]}""")]
+    [Arguments("IndexNegative", """{"0": ["variables.files.-1"]}""")]
+    [Arguments("IndexNotANumber", """{"0": ["variables.files.name"]}""")]
+    [Arguments("MissingParent", """{"0": ["variables.missing.file"]}""")]
+    [Arguments("ParentIsAValue", """{"0": ["variables.key.file"]}""")]
+    [Arguments("NoVariableName", """{"0": ["variables"]}""")]
+    [Arguments("NotAVariable", """{"0": ["query"]}""")]
+    [Arguments("MissingFile", """{"1": ["variables.key"]}""")]
+    [Arguments("NullMap", "null")]
+    [Arguments("NullPaths", """{"0": null}""")]
+    [Arguments("NullPath", """{"0": [null]}""")]
+    public Task InvalidMap(string name, string map) =>
+        ThrowsTask(() => Read("""{"query": "theQuery", "variables": {"key": "value", "files": [null]}}""", map, "a.txt"))
+            .IgnoreStackTrace()
+            .UseTextForParameters(name);
 
     [Test]
-    public async Task MissingMap()
-    {
-        var exception = await Assert
-            .That(() => Read("""{"query": "theQuery"}""", null))
-            .ThrowsExactly<Exception>();
-        await Assert.That(exception!.Message).Contains("Expected to find a form value named 'map'");
-    }
+    public Task MissingMap() =>
+        ThrowsTask(() => Read("""{"query": "theQuery"}""", null))
+            .IgnoreStackTrace()
+            .Snapshot(
+                """
+                {
+                  Type: Exception,
+                  Message: Expected to find a form value named 'map'.
+                }
+                """);
 
     static Task<(string query, Inputs? inputs, IIncomingAttachments attachments, string? operation)> Read(
         string operations,

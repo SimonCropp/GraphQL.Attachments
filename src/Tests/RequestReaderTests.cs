@@ -41,8 +41,15 @@ public class RequestReaderTests
     public async Task NullBody_Throws()
     {
         await using var stream = new MemoryStream("null"u8.ToArray());
-        var exception = await Assert.That(() => readerWriter.ReadBody(stream, Cancel.None)).ThrowsExactly<Exception>();
-        await Assert.That(exception!.Message).IsEqualTo("Expected the request body to not be null.");
+        await ThrowsTask(() => readerWriter.ReadBody(stream, Cancel.None))
+            .IgnoreStackTrace()
+            .Snapshot(
+                """
+                {
+                  Type: Exception,
+                  Message: Expected the request body to not be null.
+                }
+                """);
     }
 
     [Test]
@@ -100,7 +107,13 @@ public class RequestReaderTests
             result.inputs,
             result.operation,
             result.query
-        });
+        })
+        .Snapshot(
+            """
+            {
+              query: theQuery
+            }
+            """);
     }
 
     [Test]
@@ -122,7 +135,13 @@ public class RequestReaderTests
             result.inputs,
             result.operation,
             result.query
-        });
+        })
+        .Snapshot(
+            """
+            {
+              query: theQuery
+            }
+            """);
     }
 
     [Test]
@@ -157,22 +176,39 @@ public class RequestReaderTests
             result.inputs,
             result.operation,
             result.query
-        });
+        })
+        .Snapshot(
+            """
+            {
+              inputs: {
+                key: value
+              },
+              operation: theOperation,
+              query: theQuery
+            }
+            """);
     }
 
     [Test]
-    public async Task ReadPost_MissingQuery_Throws()
+    public Task ReadPost_MissingQuery_Throws()
     {
         var mockHttpRequest = new MockHttpRequest
         {
             Form = new FormCollection(new(), new FormFileCollection()),
         };
-        var exception = await Assert.That(() => readerWriter.ReadPost(mockHttpRequest)).ThrowsExactly<Exception>();
-        await Assert.That(exception!.Message).Contains("Expected to find a form value named 'query'");
+        return ThrowsTask(() => readerWriter.ReadPost(mockHttpRequest))
+            .IgnoreStackTrace()
+            .Snapshot(
+                """
+                {
+                  Type: Exception,
+                  Message: Expected to find a form value named 'query'.
+                }
+                """);
     }
 
     [Test]
-    public async Task ReadPost_MultipleQueryValues_Throws()
+    public Task ReadPost_MultipleQueryValues_Throws()
     {
         var mockHttpRequest = new MockHttpRequest
         {
@@ -185,13 +221,19 @@ public class RequestReaderTests
                 },
                 new FormFileCollection()),
         };
-        var exception = await Assert.That(() => readerWriter.ReadPost(mockHttpRequest)).ThrowsExactly<Exception>();
-        await Assert.That(exception!.Message).Contains("Expected 'query' to have a single value");
-        await Assert.That(exception!.Message).Contains("found 2 values");
+        return ThrowsTask(() => readerWriter.ReadPost(mockHttpRequest))
+            .IgnoreStackTrace()
+            .Snapshot(
+                """
+                {
+                  Type: Exception,
+                  Message: Expected 'query' to have a single value, but found 2 values.
+                }
+                """);
     }
 
     [Test]
-    public async Task ReadPost_MultipleOperationNameValues_Throws()
+    public Task ReadPost_MultipleOperationNameValues_Throws()
     {
         var mockHttpRequest = new MockHttpRequest
         {
@@ -207,13 +249,19 @@ public class RequestReaderTests
                 },
                 new FormFileCollection()),
         };
-        var exception = await Assert.That(() => readerWriter.ReadPost(mockHttpRequest)).ThrowsExactly<Exception>();
-        await Assert.That(exception!.Message).Contains("Expected 'operationName' to have a single value");
-        await Assert.That(exception!.Message).Contains("found 2 values");
+        return ThrowsTask(() => readerWriter.ReadPost(mockHttpRequest))
+            .IgnoreStackTrace()
+            .Snapshot(
+                """
+                {
+                  Type: Exception,
+                  Message: Expected 'operationName' to have a single value, but found 2 values.
+                }
+                """);
     }
 
     [Test]
-    public async Task ReadPost_MultipleVariablesValues_Throws()
+    public Task ReadPost_MultipleVariablesValues_Throws()
     {
         var mockHttpRequest = new MockHttpRequest
         {
@@ -229,9 +277,15 @@ public class RequestReaderTests
                 },
                 new FormFileCollection()),
         };
-        var exception = await Assert.That(() => readerWriter.ReadPost(mockHttpRequest)).ThrowsExactly<Exception>();
-        await Assert.That(exception!.Message).Contains("Expected 'variables' to have a single value");
-        await Assert.That(exception!.Message).Contains("found 2 values");
+        return ThrowsTask(() => readerWriter.ReadPost(mockHttpRequest))
+            .IgnoreStackTrace()
+            .Snapshot(
+                """
+                {
+                  Type: Exception,
+                  Message: Expected 'variables' to have a single value, but found 2 values.
+                }
+                """);
     }
 
     [Test]

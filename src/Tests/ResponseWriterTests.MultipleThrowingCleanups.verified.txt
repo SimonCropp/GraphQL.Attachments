@@ -1,0 +1,23 @@
+﻿{
+  Type: AggregateException,
+  InnerExceptions: [
+    {
+      Type: Exception,
+      Message: Cleanup threw an exception. Attachment: first.,
+      InnerException: {
+        $type: Exception,
+        Type: Exception,
+        Message: theFailure
+      }
+    },
+    {
+      Type: Exception,
+      Message: Cleanup threw an exception. Attachment: second.,
+      InnerException: {
+        $type: Exception,
+        Type: Exception,
+        Message: theFailure
+      }
+    }
+  ]
+}

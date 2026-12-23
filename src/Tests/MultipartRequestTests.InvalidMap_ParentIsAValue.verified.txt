@@ -1,0 +1,4 @@
+﻿{
+  Type: Exception,
+  Message: Could not find the path 'variables.key.file', from 'map', in 'operations'.
+}

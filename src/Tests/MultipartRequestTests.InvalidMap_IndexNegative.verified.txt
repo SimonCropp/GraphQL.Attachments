@@ -1,0 +1,4 @@
+﻿{
+  Type: Exception,
+  Message: Could not find the path 'variables.files.-1', from 'map', in 'operations'.
+}
