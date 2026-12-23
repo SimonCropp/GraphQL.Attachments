@@ -34,14 +34,14 @@ Field<ResultGraph>("withAttachment")
         var incomingAttachments = context.IncomingAttachments();
         var outgoingAttachments = context.OutgoingAttachments();
 
-        foreach (var incoming in incomingAttachments.Values)
+        foreach (var (name, incoming) in incomingAttachments)
         {
             // For sample purpose echo the incoming request
             // stream to the outgoing response stream
             var memoryStream = new MemoryStream();
             incoming.CopyTo(memoryStream);
             memoryStream.Position = 0;
-            outgoingAttachments.AddStream(incoming.Name, memoryStream);
+            outgoingAttachments.AddStream(name, memoryStream);
         }
 
         return new Result
@@ -52,6 +52,11 @@ Field<ResultGraph>("withAttachment")
 ```
 <sup><a href='/src/Shared/Graphs/BaseRootGraph.cs#L19-L44' title='Snippet source file'>snippet source</a> | <a href='#snippet-UsageInGraphs' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
+
+Notes:
+
+ * The key of an incoming attachment is the file name. When several files have the same name, a number is added to the key of each file after the first. For example `image.jpg` and `image (2).jpg`. The original file name is `AttachmentStream.Name`.
+ * When the result has errors, outgoing attachments are not sent. Their streams are still disposed, and their `cleanup` actions are still called.
 
 
 ## Server-side Middleware

@@ -26,8 +26,20 @@ public class AttachmentStream :
 
     public async Task<byte[]> ToArray()
     {
-        using var stream = new MemoryStream();
+        var remaining = Length;
+        if (CanSeek)
+        {
+            remaining -= Position;
+        }
+
+        using var stream = new MemoryStream((int) Math.Clamp(remaining, 0, Array.MaxLength));
         await CopyToAsync(stream);
+        // Length can be passed in to the constructor, so is not guaranteed to be correct.
+        if (stream.Length == stream.Capacity)
+        {
+            return stream.GetBuffer();
+        }
+
         return stream.ToArray();
     }
 
@@ -48,12 +60,6 @@ public class AttachmentStream :
 
     public override void CopyTo(Stream destination, int bufferSize) =>
         inner.CopyTo(destination, bufferSize);
-
-    public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, Cancel cancel = default) =>
-        inner.WriteAsync(buffer, cancel);
-
-    public override void Write(ReadOnlySpan<byte> buffer) =>
-        inner.Write(buffer);
 
     public override int Read(Span<byte> buffer) =>
         inner.Read(buffer);
@@ -79,6 +85,7 @@ public class AttachmentStream :
     /// The attachment metadata.
     /// </summary>
     public readonly IHeaderDictionary Metadata;
+
     public override int ReadTimeout => inner.ReadTimeout;
 
     public override long Position
@@ -113,12 +120,6 @@ public class AttachmentStream :
 
     public override int EndRead(IAsyncResult asyncResult) =>
         inner.EndRead(asyncResult);
-
-    public override bool Equals(object? obj) =>
-        inner.Equals(obj);
-
-    public override int GetHashCode() =>
-        inner.GetHashCode();
 
     public override string? ToString() =>
         inner.ToString();

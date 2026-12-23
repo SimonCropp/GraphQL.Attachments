@@ -1,4 +1,6 @@
-﻿namespace GraphQL.Attachments;
+﻿using System.Runtime.ExceptionServices;
+
+namespace GraphQL.Attachments;
 
 public class OutgoingAttachments :
     IOutgoingAttachments
@@ -7,7 +9,60 @@ public class OutgoingAttachments :
 
     public bool HasPendingAttachments => Inner.Count != 0;
 
-    public IReadOnlyList<string> Names => Inner.Keys.ToList();
+    public IReadOnlyList<string> Names
+    {
+        get
+        {
+            lock (Inner)
+            {
+                return Inner.Keys.ToList();
+            }
+        }
+    }
+
+    // The fields of a query are resolved in parallel, so attachments can be added concurrently.
+    void Add(string name, Outgoing outgoing)
+    {
+        lock (Inner)
+        {
+            Inner.Add(name, outgoing);
+        }
+    }
+
+    /// <summary>
+    /// Cleans up every attachment, including when the cleanup of one of them throws.
+    /// </summary>
+    internal void Cleanup()
+    {
+        List<Outgoing> attachments;
+        lock (Inner)
+        {
+            attachments = Inner.Values.ToList();
+        }
+
+        var exceptions = new List<Exception>();
+        foreach (var attachment in attachments)
+        {
+            try
+            {
+                attachment.Cleanup();
+            }
+            catch (Exception exception)
+            {
+                exceptions.Add(exception);
+            }
+        }
+
+        if (exceptions.Count == 1)
+        {
+            ExceptionDispatchInfo.Throw(exceptions[0]);
+        }
+
+        if (exceptions.Count > 1)
+        {
+            throw new AggregateException(exceptions);
+        }
+    }
 
     public void AddStream<T>(Func<Cancel, Task<T>> streamFactory, Action? cleanup = null, HttpContentHeaders? headers = null)
         where T : Stream =>
@@ -15,7 +70,7 @@ public class OutgoingAttachments :
 
     public void AddStream<T>(string name, Func<Cancel, Task<T>> streamFactory, Action? cleanup = null, HttpContentHeaders? headers = null)
         where T : Stream =>
-        Inner.Add(name,
+        Add(name,
             new(
                 contentBuilder: async cancel =>
                 {
@@ -34,7 +89,7 @@ public class OutgoingAttachments :
         AddStream("default", stream, cleanup, headers);
 
     public void AddStream(string name, Func<Stream> streamFactory, Action? cleanup = null, HttpContentHeaders? headers = null) =>
-        Inner.Add(name,
+        Add(name,
             new(
                 contentBuilder: _ =>
                 {
@@ -47,11 +102,12 @@ public class OutgoingAttachments :
             ));
 
     public void AddStream(string name, Stream stream, Action? cleanup = null, HttpContentHeaders? headers = null) =>
-        Inner.Add(name,
+        Add(name,
             new(
                 contentBuilder: _ => Task.FromResult<HttpContent>(new StreamContent(stream)),
                 cleanup: cleanup.WrapCleanupInCheck(name),
-                headers: headers
+                headers: headers,
+                stream: stream
             ));
 
     public void AddBytes(Func<byte[]> bytesFactory, Action? cleanup = null, HttpContentHeaders? headers = null) =>
@@ -61,7 +117,7 @@ public class OutgoingAttachments :
         AddBytes("default", bytes, cleanup, headers);
 
     public void AddBytes(string name, Func<byte[]> bytesFactory, Action? cleanup = null, HttpContentHeaders? headers = null) =>
-        Inner.Add(name,
+        Add(name,
             new(
                 contentBuilder: _ =>
                 {
@@ -74,7 +130,7 @@ public class OutgoingAttachments :
             ));
 
     public void AddBytes(string name, byte[] bytes, Action? cleanup = null, HttpContentHeaders? headers = null) =>
-        Inner.Add(name,
+        Add(name,
             new(
                 contentBuilder: _ => Task.FromResult<HttpContent>(new ByteArrayContent(bytes)),
                 cleanup: cleanup.WrapCleanupInCheck(name),
@@ -85,7 +141,7 @@ public class OutgoingAttachments :
         AddBytes("default", bytesFactory, cleanup, headers);
 
     public void AddBytes(string name, Func<Cancel, Task<byte[]>> bytesFactory, Action? cleanup = null, HttpContentHeaders? headers = null) =>
-        Inner.Add(name,
+        Add(name,
             new(
                 contentBuilder: async cancel =>
                 {
@@ -104,7 +160,7 @@ public class OutgoingAttachments :
         AddString("default", value, cleanup, headers);
 
     public void AddString(string name, Func<string> valueFactory, Action? cleanup = null, HttpContentHeaders? headers = null) =>
-        Inner.Add(name,
+        Add(name,
             new(
                 contentBuilder: _ =>
                 {
@@ -117,7 +173,7 @@ public class OutgoingAttachments :
             ));
 
     public void AddString(string name, string value, Action? cleanup = null, HttpContentHeaders? headers = null) =>
-        Inner.Add(name,
+        Add(name,
             new(
                 contentBuilder: _ => Task.FromResult<HttpContent>(new StringContent(value)),
                 cleanup: cleanup.WrapCleanupInCheck(name),
@@ -128,7 +184,7 @@ public class OutgoingAttachments :
         AddString("default", valueFactory, cleanup, headers);
 
     public void AddString(string name, Func<Cancel, Task<string>> valueFactory, Action? cleanup = null, HttpContentHeaders? headers = null) =>
-        Inner.Add(name,
+        Add(name,
             new(
                 contentBuilder: async cancel =>
                 {

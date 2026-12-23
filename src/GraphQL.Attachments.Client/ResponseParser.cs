@@ -28,19 +28,37 @@ public static class ResponseParser
     /// <summary>
     /// Reads every part into memory as the <see cref="HttpContent"/> it arrived as. The reader is
     /// forward-only — a section is readable only until the next one is — so buffering here is what lets
-    /// an attachment be read in any order, and after this returns.
+    /// an attachment be read in any order, and after this returns. The parts share one buffer. It is
+    /// sized to hold the whole response, when that is known, since the parts always fit in that.
     /// </summary>
     static async Task<List<HttpContent>> ReadParts(HttpResponseMessage response, string boundary, Cancel cancel)
     {
         var stream = await response.Content.ReadAsStreamAsync(cancel);
         await using (stream)
         {
-            using var reader = new MultipartReader(boundary, stream);
-            var parts = new List<HttpContent>();
-            while (await reader.ReadNextSectionAsync(cancel) is {} section)
+            var capacity = 0;
+            if (stream.CanSeek)
             {
-                var content = new ByteArrayContent(await section.ReadAsBytesAsync(cancel));
-                foreach (var (key, value) in section.Headers!)
+                capacity = (int) stream.Length;
+            }
+
+            var buffer = new MemoryStream(capacity);
+            using var reader = new MultipartReader(boundary, stream);
+            var sections = new List<(Dictionary<string, string> headers, int offset, int count)>();
+            while (await reader.ReadNextSectionAsync(cancel) is { } section)
+            {
+                var offset = (int) buffer.Length;
+                await section.Body.CopyToAsync(buffer, cancel);
+                sections.Add((section.Headers!, offset, (int) buffer.Length - offset));
+            }
+
+            // Only once every section is read, since the buffer is replaced if it has to grow.
+            var bytes = buffer.GetBuffer();
+            var parts = new List<HttpContent>();
+            foreach (var (headers, offset, count) in sections)
+            {
+                var content = new ByteArrayContent(bytes, offset, count);
+                foreach (var (key, value) in headers)
                 {
                     content.Headers.TryAddWithoutValidation(key, value);
                 }

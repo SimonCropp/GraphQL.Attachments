@@ -38,6 +38,48 @@ public class RequestReaderTests
     }
 
     [Test]
+    public async Task NullBody_Throws()
+    {
+        await using var stream = new MemoryStream("null"u8.ToArray());
+        var exception = await Assert.That(() => readerWriter.ReadBody(stream, Cancel.None)).ThrowsExactly<Exception>();
+        await Assert.That(exception!.Message).IsEqualTo("Expected the request body to not be null.");
+    }
+
+    [Test]
+    public async Task ReadPost_DuplicateFileNames()
+    {
+        string[] names = ["a.txt", "a.txt", "a (2).txt", "a.txt", "none", "none"];
+        var files = new FormFileCollection();
+        foreach (var (index, name) in names.Index())
+        {
+            files.Add(
+                new FormFile(new MemoryStream([(byte) index]), 0, 1, "files[]", name)
+                {
+                    Headers = new HeaderDictionary()
+                });
+        }
+
+        var result = await readerWriter.ReadPost(
+            new MockHttpRequest
+            {
+                Form = new FormCollection(
+                    new()
+                    {
+                        {
+                            "query", new("theQuery")
+                        }
+                    },
+                    files)
+            });
+
+        var attachments = result.attachments;
+        await Assert.That(attachments.Keys).IsEquivalentTo(["a.txt", "a (3).txt", "a (2).txt", "a (4).txt", "none", "none (2)"]);
+        await Assert.That(attachments["a (2).txt"].ReadByte()).IsEqualTo(2);
+        await Assert.That(attachments["a (4).txt"].Name).IsEqualTo("a.txt");
+        await Assert.That(attachments["a (4).txt"].ReadByte()).IsEqualTo(3);
+    }
+
+    [Test]
     public async Task ReadPostMinimal()
     {
         var mockHttpRequest = new MockHttpRequest

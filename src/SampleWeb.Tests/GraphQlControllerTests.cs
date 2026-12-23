@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 #pragma warning disable ASPDEPR008
 #pragma warning disable ASPDEPR004
 public class GraphQlControllerTests
@@ -32,6 +34,36 @@ public class GraphQlControllerTests
                     }
                     """;
         return Verify(executor.ExecuteGet(query));
+    }
+
+    [Test]
+    [Arguments("a&b")]
+    [Arguments("a#b")]
+    [Arguments("1+1")]
+    [Arguments("100%25")]
+    [Arguments("a : b,  (c)")]
+    public async Task Get_round_trips_text(string text)
+    {
+        var query = $$"""
+                      query ($text: String!)
+                      {
+                        # a comment
+                        variable: noAttachment (argument: $text) { argument }
+                        literal: noAttachment (argument: "{{text}}") { argument }
+                      }
+                      """;
+        await using var result = await executor.ExecuteGet(
+            new GetRequest(query)
+            {
+                Variables = new
+                {
+                    text
+                }
+            });
+        using var document = await JsonDocument.ParseAsync(result.Stream);
+        var data = document.RootElement.GetProperty("data");
+        await Assert.That(data.GetProperty("variable").GetProperty("argument").GetString()).IsEqualTo(text);
+        await Assert.That(data.GetProperty("literal").GetProperty("argument").GetString()).IsEqualTo(text);
     }
 
     [Test]
@@ -103,6 +135,17 @@ public class GraphQlControllerTests
         content.AddQueryAndVariables(mutation);
         content.AddContent("key1", "foo1");
         content.AddContent("key2", "foo2");
+        using var response = await client.PostAsync("graphql", content);
+        await Verify(response.ProcessResponse());
+    }
+
+    [Test]
+    public async Task Post_with_duplicate_file_names()
+    {
+        using var content = new MultipartFormDataContent();
+        content.AddQueryAndVariables("""mutation { withAttachment (argument: "argumentValue") { argument } }""");
+        content.AddContent("image.jpg", "foo1");
+        content.AddContent("image.jpg", "foo2");
         using var response = await client.PostAsync("graphql", content);
         await Verify(response.ProcessResponse());
     }

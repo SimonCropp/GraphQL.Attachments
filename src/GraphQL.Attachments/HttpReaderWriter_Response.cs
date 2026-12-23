@@ -1,27 +1,39 @@
-﻿namespace GraphQL.Attachments;
+﻿using GraphQLParser.AST;
+
+namespace GraphQL.Attachments;
 
 public partial class HttpReaderWriter
 {
     /// <summary>
     /// Writes <paramref name="result"/> to <paramref name="response"/>.
+    /// Attachments are not written when the result has errors, but are always cleaned up.
     /// </summary>
-    public Task WriteResult(HttpResponse response, AttachmentExecutionResult result, Cancel cancel = default)
+    public async Task WriteResult(HttpResponse response, AttachmentExecutionResult result, Cancel cancel = default)
     {
         var executionResult = result.ExecutionResult;
         var attachments = (OutgoingAttachments) result.Attachments;
-        if (response.StatusCode == (int) HttpStatusCode.OK &&
-            executionResult.Errors?.Count > 0)
+        try
         {
-            response.StatusCode = (int) HttpStatusCode.BadRequest;
-            return WriteStream(executionResult, response, cancel);
-        }
+            if (response.StatusCode == (int) HttpStatusCode.OK &&
+                executionResult.Errors?.Count > 0)
+            {
+                response.StatusCode = (int) HttpStatusCode.BadRequest;
+                await WriteStream(executionResult, response, cancel);
+                return;
+            }
 
-        if (attachments.HasPendingAttachments)
+            if (attachments.HasPendingAttachments)
+            {
+                await WriteMultipart(response, executionResult, attachments, cancel);
+                return;
+            }
+
+            await WriteStream(executionResult, response, cancel);
+        }
+        finally
         {
-            return WriteMultipart(response, executionResult, attachments, cancel);
+            attachments.Cleanup();
         }
-
-        return WriteStream(executionResult, response, cancel);
     }
 
     async Task WriteMultipart(
@@ -30,57 +42,59 @@ public partial class HttpReaderWriter
         OutgoingAttachments attachments,
         Cancel cancel)
     {
-        var httpContents = new List<HttpContent>();
-        try
+        var contentStream = new MemoryStream();
+        await serializer.WriteAsync(contentStream, result, cancel);
+        contentStream.Position = 0;
+        using var multipart = new MultipartFormDataContent
         {
-            var contentStream = new MemoryStream();
-            await serializer.WriteAsync(contentStream, result, cancel);
-            contentStream.Position = 0;
-            using var multipart = new MultipartFormDataContent
             {
-                {new StreamContent(contentStream), "result"}
-            };
-
-            foreach (var attachment in attachments.Inner)
-            {
-                httpContents.Add(await AddAttachment(attachment, multipart, cancel));
+                new StreamContent(contentStream), "result"
             }
+        };
 
-            response.ContentLength = multipart.Headers.ContentLength;
-            response.ContentType = multipart.Headers.ContentType?.ToString()!;
-            await multipart.CopyToAsync(response.Body, cancel);
-        }
-        finally
+        foreach (var (name, outgoing) in attachments.Inner)
         {
-            foreach (var httpContent in httpContents)
-            {
-                httpContent.Dispose();
-            }
-
-            foreach (var cleanup in attachments.Inner.Select(_ => _.Value.Cleanup))
-            {
-                cleanup?.Invoke();
-            }
+            await AddAttachment(name, outgoing, multipart, cancel);
         }
+
+        SetHeaders(response, result);
+        response.ContentLength = multipart.Headers.ContentLength;
+        response.ContentType = multipart.Headers.ContentType?.ToString()!;
+        await multipart.CopyToAsync(response.Body, cancel);
     }
 
-    static async Task<HttpContent> AddAttachment(
-        KeyValuePair<string, Outgoing> attachment,
+    static async Task AddAttachment(
+        string name,
+        Outgoing outgoing,
         MultipartFormDataContent multipart,
         Cancel cancel)
     {
-        var outgoing = attachment.Value;
         var content = await outgoing.ContentBuilder(cancel);
+        // Added before the headers are set, so that content is disposed if one of them is invalid.
+        multipart.Add(content);
+
+        var headers = content.Headers;
         if (outgoing.Headers != null)
         {
             foreach (var (key, value) in outgoing.Headers)
             {
-                content.Headers.Add(key, value);
+                // Replace any default. For example StringContent has a Content-Type.
+                headers.Remove(key);
+                headers.Add(key, value);
             }
         }
 
-        multipart.Add(content, attachment.Key, Uri.EscapeDataString(attachment.Key));
-        return content;
+        // The parts of a form are required to be form-data, and to have a name.
+        var disposition = headers.ContentDisposition ??= new("form-data");
+        disposition.DispositionType = "form-data";
+        disposition.Name ??= name;
+        if (disposition.FileName == null &&
+            disposition.FileNameStar == null)
+        {
+            disposition.FileName = Uri.EscapeDataString(name);
+            // Encoded by the setter
+            disposition.FileNameStar = name;
+        }
     }
 
     Task WriteStream(
@@ -88,8 +102,15 @@ public partial class HttpReaderWriter
         HttpResponse response,
         Cancel cancel)
     {
+        SetHeaders(response, result);
+        response.Headers.ContentType = "application/json; charset=utf-8";
+        return serializer.WriteAsync(response.Body, result, cancel);
+    }
+
+    static void SetHeaders(HttpResponse response, ExecutionResult result)
+    {
         var headers = response.Headers;
-        if (result.Query.Span.StartsWith("mutation"))
+        if (IsMutation(result))
         {
             headers.CacheControl = "no-store, max-age=0";
         }
@@ -97,8 +118,18 @@ public partial class HttpReaderWriter
         {
             headers.CacheControl = "no-cache";
         }
-        headers.ContentType = "application/json; charset=utf-8";
+
         headers.XContentTypeOptions = "nosniff";
-        return serializer.WriteAsync(response.Body, result, cancel);
+    }
+
+    static bool IsMutation(ExecutionResult result)
+    {
+        if (result.Operation != null)
+        {
+            return result.Operation.Operation == OperationType.Mutation;
+        }
+
+        // There is no operation when the query could not be parsed.
+        return result.Query.Span.TrimStart().StartsWith("mutation");
     }
 }
