@@ -1,0 +1,32 @@
+﻿{
+  Status: BadRequest 400,
+  ResultStream:
+{
+  "errors": [
+    {
+      "message": "Argument 'file' has invalid value. Expected type 'Upload', found 5.",
+      "locations": [
+        {
+          "line": 1,
+          "column": 19
+        }
+      ],
+      "extensions": {
+        "code": "ARGUMENTS_OF_CORRECT_TYPE",
+        "codes": [
+          "ARGUMENTS_OF_CORRECT_TYPE"
+        ],
+        "number": "5.6.1"
+      }
+    }
+  ]
+},
+  ContentHeaders: {
+    Content-Type: application/json; charset=utf-8
+  },
+  Headers: {
+    Cache-Control: no-cache,
+    X-Content-Type-Options: nosniff
+  },
+  Attachments: {}
+}

@@ -1,0 +1,33 @@
+﻿{
+  Status: BadRequest 400,
+  ResultStream:
+{
+  "errors": [
+    {
+      "message": "Variable '$file' is invalid. Unable to convert 'notAFile' to 'Upload'",
+      "locations": [
+        {
+          "line": 1,
+          "column": 11
+        }
+      ],
+      "extensions": {
+        "code": "INVALID_VALUE",
+        "codes": [
+          "INVALID_VALUE",
+          "INVALID_OPERATION"
+        ],
+        "number": "5.8"
+      }
+    }
+  ]
+},
+  ContentHeaders: {
+    Content-Type: application/json; charset=utf-8
+  },
+  Headers: {
+    Cache-Control: no-cache,
+    X-Content-Type-Options: nosniff
+  },
+  Attachments: {}
+}

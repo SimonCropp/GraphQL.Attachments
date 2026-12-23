@@ -1,0 +1,22 @@
+﻿{
+  Status: OK 200,
+  ResultStream:
+{
+  "data": {
+    "first": {
+      "argument": "image.jpg: content1"
+    },
+    "second": {
+      "argument": "image.jpg: content2"
+    }
+  }
+},
+  ContentHeaders: {
+    Content-Type: application/json; charset=utf-8
+  },
+  Headers: {
+    Cache-Control: no-store, max-age=0,
+    X-Content-Type-Options: nosniff
+  },
+  Attachments: {}
+}

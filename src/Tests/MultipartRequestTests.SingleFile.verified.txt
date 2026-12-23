@@ -1,0 +1,12 @@
+﻿{
+  attachments: {
+    0: {
+      Name: a.txt,
+      Metadata: {},
+      Value: content0
+    }
+  },
+  key: value,
+  operation: theOperation,
+  query: theQuery
+}
